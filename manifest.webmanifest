@@ -1,0 +1,24 @@
+{
+  "id": "./",
+  "name": "Mesai Takip",
+  "short_name": "Mesai Takip",
+  "description": "Giriş-çıkış saatlerini kaydet, fazla mesai, pazar ve tatil hakkını hesapla. Bilgiler yalnızca telefonda kalır.",
+  "lang": "tr",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef2ee",
+  "theme_color": "#0c6a4d",
+  "categories": ["productivity", "finance", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "İşe geldim", "short_name": "Geldim", "description": "Giriş saatini şimdi olarak kaydet", "url": "./?hizli=giris", "icons": [{ "src": "icons/kisayol-giris.png", "sizes": "96x96", "type": "image/png" }] },
+    { "name": "Çıkıyorum", "short_name": "Çıkıyorum", "description": "Çıkış saatini şimdi olarak kaydet", "url": "./?hizli=cikis", "icons": [{ "src": "icons/kisayol-cikis.png", "sizes": "96x96", "type": "image/png" }] }
+  ]
+}

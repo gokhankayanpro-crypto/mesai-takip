@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mesai Takip</title>
+<meta name="description" content="Giriş-çıkış saatlerini kaydet, fazla mesai ve pazar/tatil hakkını hesapla. Hesapsız, internetsiz; bilgiler yalnızca telefonda kalır.">
+<meta name="theme-color" content="#0c6a4d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mesai Takip">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/red-hat-text-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1>Mesai Takip</h1>
+  <button class="how" type="button" data-go="#/nasil">Nasıl hesaplanıyor?</button>
+</header>
+<div id="update" class="update" hidden>
+  <div class="alert info"><b>Yeni sürüm hazır.</b> Verilerin silinmez.
+    <button class="btn small wide" type="button" id="updateBtn">Şimdi güncelle</button></div>
+</div>
+<main id="app" tabindex="-1">
+  <noscript><div class="card">Bu uygulama için tarayıcıda JavaScript açık olmalı.</div></noscript>
+</main>
+<nav class="nav" aria-label="Ana menü">
+  <a href="#/ozet" data-tab="ozet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Özet</a>
+  <a href="#/kayit" data-tab="kayit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Kayıt</a>
+  <a href="#/dokum" data-tab="dokum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Döküm</a>
+  <a href="#/rapor" data-tab="rapor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg>Rapor</a>
+  <a href="#/ayarlar" data-tab="ayarlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Ayarlar</a>
+</nav>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden><span></span><button type="button"></button></div>
+<script src="js/calc.js"></script>
+<script src="js/reports.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

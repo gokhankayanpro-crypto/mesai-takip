@@ -2,7 +2,7 @@
    Uygulama dosyaları telefona kaydedilir; internet olmasa da açılır.
    Yeni sürüm yayınlanınca uygulama "Yeni sürüm hazır" der; veriler silinmez.
    Sürüm değişince aşağıdaki V değerini bir artır. */
-var V = 'mesai-takip-v1';
+var V = 'mesai-takip-v2';
 var FILES = [
   './', 'index.html', 'css/app.css', 'js/calc.js', 'js/reports.js', 'js/app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',

@@ -19,6 +19,7 @@
     lateTime: '01:00',      // bu saatten sonra çıkışta "aldığım para" kendiliğinden dolar
     lateAmount: 3000,       // kendiliğinden yazılacak tutar
     defaultIn: '',          // yeni kayıtta giriş saati
+    theme: 'auto',          // görünüm: auto | light | dark
     hourlyDivisor: 225,     // saat ücreti = maaş / 225
     otMultiplier: 1.5,      // mesai saat ücreti = saat ücreti x 1,5
     dailyDivisor: 30,       // günlük ücret = maaş / 30
@@ -80,7 +81,8 @@
       settings: clone(DEFAULT_SETTINGS),
       holidays: defaultHolidays(),
       days: {},
-      lastBackup: ''
+      lastBackup: '',
+      onboarded: false
     };
   }
 
@@ -220,6 +222,8 @@
     });
     d.days = days;
     d.lastBackup = typeof raw.lastBackup === 'string' ? raw.lastBackup : '';
+    d.onboarded = !!raw.onboarded;
+    if (['auto', 'light', 'dark'].indexOf(d.settings.theme) < 0) d.settings.theme = 'auto';
     return d;
   }
   function sortSalaries(S) { S.salaries.sort(function (a, b) { return a.from < b.from ? -1 : a.from > b.from ? 1 : 0; }); }

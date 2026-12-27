@@ -2,6 +2,7 @@
    Çalıştırmak için: NODE_PATH=$(npm root -g) node test/ekran.test.js */
 'use strict';
 const { chromium } = require('playwright');
+const V = /var V = '([^']+)'/.exec(require('fs').readFileSync(require('path').join(__dirname, '../sw.js'), 'utf8'))[1];
 const http = require('http'), fs = require('fs'), path = require('path');
 const KOK = path.join(__dirname, '..'), YOL = '/mesai-takip/';
 const TUR = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
@@ -160,7 +161,7 @@ const veri = o => ({ 'mesai-takip/v1': JSON.stringify(Object.assign({ app: 'mesa
     await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForFunction(() => navigator.serviceWorker.controller);
     await p.evaluate(async () => { const c = await caches.open('mesai-takip-v2'); await c.put('x', new Response('eski')); await caches.open('gaz-takip-v9'); await caches.open('odeme-takibi-v16'); });
     await p.context().setOffline(true); await p.reload(); ok('internetsiz açılır', /40\.075,50/.test(await yazi(p, '.buyuk')));
-    await p.context().setOffline(false); await p.evaluate(() => caches.delete('mesai-takip-v3')); await p.reload(); await p.waitForFunction(async () => { const c = await caches.open('mesai-takip-v3'); return (await c.keys()).length >= 17; }, null, { timeout: 8000 }).then(() => ok('silinen önbellek kendini onarır', true), () => ok('silinen önbellek kendini onarır', false));
+    await p.context().setOffline(false); await p.evaluate(v => caches.delete(v), V); await p.reload(); await p.waitForFunction(async v => { const c = await caches.open(v); return (await c.keys()).length >= 17; }, V, { timeout: 8000 }).then(() => ok('silinen önbellek kendini onarır', true), () => ok('silinen önbellek kendini onarır', false));
     await p.context().setOffline(true); await p.reload(); ok('onarımdan sonra yine internetsiz açılır', /40\.075,50/.test(await yazi(p, '.buyuk')));
     ok('başka uygulamaların dosyalarına dokunmaz', await p.evaluate(async () => { const k = await caches.keys(); return k.includes('gaz-takip-v9') && k.includes('odeme-takibi-v16'); }));
     await p.context().close();

@@ -671,7 +671,10 @@
       var ym = yy + '-' + pad(k), R = monthPay(data, ym, cache);
       aylar[ym] = { toplam: R.toplam, banka: R.yatacak, elden: R.eldenToplam, maas: r2(R.banka + R.elden), mesai: R.mesai, mesaiGun: R.mesaiGun, ek: R.ek, avans: R.avans, alacak: r2(R.totals.full.diff - R.elleGece * data.settings.lateAmount) };
     }
-    return { v: 1, gun: today, maasVar: (data.settings.salaries || []).length > 0, bos: !(data.settings.salaries || []).length && !Object.keys(data.days).length, aylar: aylar };
+    // çıkışı yazılmamış son gün: bugün ya da dün
+    var acik = null;
+    [today, addDays(today, -1)].forEach(function (g) { var r = data.days[g]; if (!acik && r && r.in && !r.out) acik = { gun: g, in: r.in }; });
+    return { v: 1, gun: today, acik: acik, maasVar: (data.settings.salaries || []).length > 0, bos: !(data.settings.salaries || []).length && !Object.keys(data.days).length, aylar: aylar };
   }
 
   return {

@@ -1125,7 +1125,9 @@
   };
 
   /* ================= Başlangıç ================= */
-  if (window.top !== window.self) { eskiyiAl(); ozetYaz(); return; }   // Ay Sonu ekranı özeti tazelerken
+  // Ay Sonu ekranı bu sayfayı görünmeden açıp özeti tazeler
+  const cercevede = (() => { try { return window.top !== window.self && !!window.top.location.pathname; } catch (e) { return false; } })();
+  if (cercevede) { eskiyiAl(); ozetYaz(); return; }
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); kurulum = e; const r = yol(); if (!acik && (r.ad === 'ozet' || (r.ad === 'ayarlar' && !r.a))) ciz(); });
   window.addEventListener('storage', e => { if (e.key === KEY && !(f && f.dirty)) { D = load(); f = null; gorunum(); if (!acik) ciz(); } });   // başka sekme ya da ortak yedek
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !acik && yol().ad === 'ozet' && D.onboarded) { if (secili > ymOf(today())) secili = ymOf(today()); ciz(); } });

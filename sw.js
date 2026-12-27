@@ -1,22 +1,27 @@
-/* Mesai Takip — internetsiz çalışma.
+/* Maaş ve Mesai: internetsiz çalışma.
    Uygulama dosyaları telefona kaydedilir; internet olmasa da açılır.
-   Yeni sürüm yayınlanınca uygulama "Yeni sürüm hazır" der; veriler silinmez.
-   Sürüm değişince aşağıdaki V değerini bir artır. */
-var V = 'mesai-takip-v2';
+   Yeni sürüm yayınlanınca uygulama "Yeni sürüm hazır" der; kayıtlar silinmez.
+   Dosya değişince aşağıdaki V değerini bir artır.
+   Aynı adreste başka uygulamalar da var: yalnız kendi önbelleğine dokun. */
+var V = 'mesai-takip-v3';
 var FILES = [
   './', 'index.html', 'css/app.css', 'js/calc.js', 'js/reports.js', 'js/app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
   'icons/kisayol-giris.png', 'icons/kisayol-cikis.png',
-  'fonts/red-hat-text-latin-400-normal.woff2', 'fonts/red-hat-text-latin-ext-400-normal.woff2',
-  'fonts/red-hat-text-latin-500-normal.woff2', 'fonts/red-hat-text-latin-ext-500-normal.woff2',
-  'fonts/red-hat-text-latin-700-normal.woff2', 'fonts/red-hat-text-latin-ext-700-normal.woff2',
-  'fonts/red-hat-display-latin-800-normal.woff2', 'fonts/red-hat-display-latin-ext-800-normal.woff2'
+  'fonts/sofia-sans-latin.woff2', 'fonts/sofia-sans-tr.woff2', 'fonts/sofia-sans-condensed-latin.woff2', 'fonts/sofia-sans-condensed-tr.woff2'
 ];
+function yeni(u) { return new Request(u, { cache: 'reload' }); }
+// Önbellek başka bir uygulama ya da telefon tarafından silinmişse eksikleri yeniden indirir
+function tamamla() {
+  return caches.open(V).then(function (c) {
+    return Promise.all(FILES.map(function (u) { return c.match(u).then(function (h) { return h ? null : u; }); })).then(function (l) {
+      l = l.filter(Boolean); return l.length ? c.addAll(l.map(yeni)) : null;
+    });
+  }).catch(function () {});
+}
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(V).then(function (c) {
-    return c.addAll(FILES.map(function (u) { return new Request(u, { cache: 'reload' }); }));
-  }));
+  e.waitUntil(caches.open(V).then(function (c) { return c.addAll(FILES.map(yeni)); }));
 });
 self.addEventListener('message', function (e) { if (e.data === 'skipWaiting') self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
@@ -35,12 +40,15 @@ self.addEventListener('fetch', function (e) {
     e.respondWith(caches.open(V).then(function (c) {
       return c.match('index.html').then(function (hit) { return hit || fetch(req); });
     }));
+    e.waitUntil(tamamla());
     return;
   }
-  e.respondWith(caches.match(req, { ignoreSearch: true }).then(function (hit) {
-    return hit || fetch(req).then(function (res) {
-      if (res && res.ok && res.type === 'basic') { var cp = res.clone(); caches.open(V).then(function (c) { c.put(req, cp); }); }
-      return res;
+  e.respondWith(caches.open(V).then(function (c) {
+    return c.match(req, { ignoreSearch: true }).then(function (hit) {
+      return hit || fetch(req).then(function (res) {
+        if (res && res.ok && res.type === 'basic') c.put(req, res.clone());
+        return res;
+      });
     });
   }));
 });

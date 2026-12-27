@@ -1,4 +1,4 @@
-/* Mesai Takip — aylık Excel (CSV) ve PDF raporu. İnternet gerekmez, dış kütüphane yoktur. */
+/* Maaş ve Mesai: aylık Excel (CSV) ve PDF raporu. İnternet gerekmez, dış kütüphane yoktur. */
 (function (root, factory) {
   var C = (typeof module === 'object' && module.exports) ? require('./calc.js') : root.MesaiCalc;
   var M = factory(C);
@@ -23,7 +23,12 @@
       return s.from <= to && (!next || next.from > from);
     });
     if (!sal.length && S.salaries.length) sal = [S.salaries[0]];
-    return { ym: ym, from: from, to: to, totals: p.totals, weeks: weeks, salaries: sal };
+    // brüt yazılan maaşın o ayki neti hesaplanır
+    sal = sal.map(function (s) {
+      var g = C.salaryOn(data, s.from > from ? s.from : from);
+      return { from: s.from, kind: s.kind, brut: s.kind === 'brut' ? s.bank : 0, bank: g.bank, cash: s.cash, otBank: g.otBank === undefined ? g.bank : g.otBank };
+    });
+    return { ym: ym, from: from, to: to, totals: p.totals, weeks: weeks, salaries: sal, pay: C.monthPay(data, ym) };
   }
 
   function dayTimes(d) {
@@ -62,11 +67,15 @@
   function buildCSV(data, ym) {
     var M = monthData(data, ym);
     var rows = [];
-    rows.push(['Mesai Takip aylık rapor', C.fmtMonth(ym)]);
+    rows.push(['Maaş ve Mesai aylık rapor', C.fmtMonth(ym)]);
     rows.push([DISCLAIMER]);
     M.salaries.forEach(function (s) {
-      rows.push(['Maaş (' + C.fmtDate(s.from) + ' tarihinden)', 'Banka', n2(s.bank), 'Elden', n2(s.cash), 'Toplam', n2(s.bank + s.cash)]);
+      rows.push(['Maaş (' + C.fmtDate(s.from) + ' tarihinden)', 'Banka (net)', n2(s.bank), 'Elden', n2(s.cash), 'Toplam', n2(s.bank + s.cash)].concat(s.brut ? ['Brüt', n2(s.brut)] : []));
     });
+    if (M.pay.maasVar && !M.pay.once) {
+      rows.push(['Ay sonunda eline geçen', n2(M.pay.toplam), 'Bankaya yatacak', n2(M.pay.yatacak), 'Elden', n2(M.pay.eldenToplam), 'Mesai parası', n2(M.pay.mesai), 'Ek ödeme', n2(M.pay.ek), 'Avans ve kesinti', n2(M.pay.avans), 'Ücretsiz gün', M.pay.ucretsiz]);
+      rows.push(['Bordro', 'Brüt', n2(M.pay.brut), 'SGK', n2(M.pay.sgk), 'İşsizlik', n2(M.pay.issizlik), 'Gelir vergisi', n2(M.pay.gelir), 'Damga vergisi', n2(M.pay.damga), 'Net', n2(M.pay.banka)]);
+    }
     rows.push(['Sözleşmede mesai ücrete dahil', data.settings.contractIncluded ? 'Evet' : 'Hayır']);
     rows.push([]);
     rows.push(['Tarih', 'Gün', 'Tür', 'Giriş', 'Çıkış', 'Çıkış ertesi gün', 'İşte kalınan (saat)', 'Mola (dk)', 'Net (saat)',
@@ -183,7 +192,7 @@
     objs[3] = enc;
     objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding 3 0 R >>';
     objs[5] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding 3 0 R >>';
-    objs[6] = '<< /Title ' + pdfStr(encodeText(title)) + ' /Producer (Mesai Takip) >>';
+    objs[6] = '<< /Title ' + pdfStr(encodeText(title)) + ' /Producer (Maas ve Mesai) >>';
     var kids = [], n = 7, self = this;
     this.pages.forEach(function (ops) {
       var pageId = n++, contId = n++;
@@ -215,18 +224,18 @@
     function need(h) { if (y + h > BOTTOM) { newPage(); return true; } return false; }
     newPage();
 
-    P.text(X0, y + 14, 'Mesai Takip — Aylık rapor', { size: 18, bold: true, color: GREEN });
+    P.text(X0, y + 14, 'Maaş ve Mesai', { size: 18, bold: true, color: GREEN });
     P.text(X1, y + 14, C.fmtMonth(ym), { size: 16, bold: true, align: 'right' });
     y += 26;
-    P.text(X0, y + 9, 'Oluşturma: ' + C.fmtDate(C.todayISO(now)) + '  ·  ' + DISCLAIMER, { size: 8.5, color: MUTE });
+    P.text(X0, y + 9, 'Aylık rapor. Oluşturma: ' + C.fmtDate(C.todayISO(now)) + '. ' + DISCLAIMER, { size: 8.5, color: MUTE });
     y += 20;
 
     // Maaş ve ayarlar
-    if (!M.salaries.length) { P.text(X0, y + 9, 'Maaş girilmemiş: tutarlar 0 görünür. Ayarlar > Maaş bölümünden ekleyin.', { size: 9, bold: true, color: RED }); y += 16; }
+    if (!M.salaries.length) { P.text(X0, y + 9, 'Maaş girilmemiş: tutarlar 0 görünür. Ayarlar, Maaşın bölümünden ekle.', { size: 9, bold: true, color: RED }); y += 16; }
     M.salaries.forEach(function (s) {
-      var Rf = C.rates(S, s.bank + s.cash), Rb = C.rates(S, s.bank);
+      var Rf = C.rates(S, s.otBank + s.cash), Rb = C.rates(S, s.otBank);
       P.text(X0, y + 9, 'Maaş (' + C.fmtDate(s.from) + ' tarihinden): banka ' + C.fmtMoney(s.bank) + ' TL + elden ' + C.fmtMoney(s.cash) +
-        ' TL = ' + C.fmtMoney(s.bank + s.cash) + ' TL', { size: 9, bold: true });
+        ' TL = ' + C.fmtMoney(s.bank + s.cash) + ' TL' + (s.brut ? ' (brüt ' + C.fmtMoney(s.brut) + ' TL)' : ''), { size: 9, bold: true });
       y += 13;
       P.text(X0, y + 9, 'Elden dahil: saat ücreti ' + C.fmtMoney(Rf.hourly) + ' TL, mesai saati ' + C.fmtMoney(Rf.ot) + ' TL, günlük ' + C.fmtMoney(Rf.daily) +
         ' TL   ·   Sadece banka: saat ' + C.fmtMoney(Rb.hourly) + ', mesai ' + C.fmtMoney(Rb.ot) + ', günlük ' + C.fmtMoney(Rb.daily) + ' TL', { size: 8, color: MUTE });
@@ -235,6 +244,19 @@
     P.text(X0, y + 9, 'Sözleşmede mesai ücrete dahil: ' + (S.contractIncluded ? 'Evet (haftalık ' + C.fmtNum(S.contractHours) + ' saat düşülür)' : 'Hayır') +
       '   ·   Hafta: Pazartesi–Pazar   ·   Saat ücreti = maaş / ' + C.fmtNum(S.hourlyDivisor) + ', mesai = x ' + C.fmtNum(S.otMultiplier), { size: 8, color: MUTE });
     y += 18;
+
+    // Ay sonunda eline geçen
+    var G = M.pay;
+    if (G.maasVar && !G.once) {
+      P.rect(X0, y, X1 - X0, 34, SHADE);
+      P.text(X0 + 8, y + 14, 'Ay sonunda eline geçen', { size: 9, color: MUTE });
+      P.text(X0 + 8, y + 28, C.fmtMoney(G.toplam) + ' TL', { size: 14, bold: true, color: GREEN });
+      P.text(X1 - 8, y + 14, 'Bankaya ' + C.fmtMoney(G.yatacak) + ' TL, elden ' + C.fmtMoney(G.eldenToplam) + ' TL', { size: 9, bold: true, align: 'right' });
+      P.text(X1 - 8, y + 27, ['Mesai parası ' + C.fmtMoney(G.mesai), G.ek ? 'ek ödeme ' + C.fmtMoney(G.ek) : '', G.avans ? 'avans, kesinti ' + C.fmtMoney(G.avans) : '', G.ucretsiz ? G.ucretsiz + ' ücretsiz gün' : ''].filter(Boolean).join(', '), { size: 8, color: MUTE, align: 'right' });
+      y += 40;
+      P.text(X0, y + 8, 'Bordro: brüt ' + C.fmtMoney(G.brut) + ', SGK ' + C.fmtMoney(G.sgk) + ', işsizlik ' + C.fmtMoney(G.issizlik) + ', gelir vergisi ' + C.fmtMoney(G.gelir) + ', damga vergisi ' + C.fmtMoney(G.damga) + ', net ' + C.fmtMoney(G.banka) + ' TL', { size: 8, color: MUTE });
+      y += 18;
+    }
 
     // Özet tablosu
     var cx = [X0, X0 + 230, X0 + 370, X1];
@@ -291,8 +313,8 @@
     need(60);
     P.text(X0, y + 11, 'Günlük ve haftalık döküm', { size: 12, bold: true, color: GREEN });
     y += 18;
-    P.text(X0, y + 8, 'Net = süre - mola (saat). Kırmızı "!" net: günde ' + C.fmtNum(S.dailyLimit) + ' saati aştı. Hak = o güne düşen mesai tutarı + pazar/tatil eki. Haftalık mesai, 45 saatin dolduğu günlere (ya da 11 saati aşan günlere) dağıtılır; fark hafta satırındadır.', { size: 7.5, color: MUTE, maxW: X1 - X0 });
-    y += 14;
+    P.wrap('Net = süre - mola (saat). Kırmızı "!" net: günde ' + C.fmtNum(S.dailyLimit) + ' saati aştı. Hak = o güne düşen mesai tutarı + pazar/tatil eki. Haftalık mesai, 45 saatin dolduğu günlere (ya da 11 saati aşan günlere) dağıtılır; fark hafta satırındadır.', X1 - X0, 7.5).forEach(function (l) { P.text(X0, y + 8, l, { size: 7.5, color: MUTE }); y += 10; });
+    y += 4;
     header();
     var notes = [];
     M.weeks.forEach(function (x) {
@@ -351,10 +373,10 @@
     P.pages.forEach(function (ops, i) {
       P.cur = ops;
       P.line(X0, P.H - 34, X1, P.H - 34, LINE);
-      P.text(X0, P.H - 22, 'Mesai Takip · ' + C.fmtMonth(ym) + ' · ' + DISCLAIMER, { size: 7.5, color: MUTE });
+      P.text(X0, P.H - 22, 'Maaş ve Mesai, ' + C.fmtMonth(ym) + '. ' + DISCLAIMER, { size: 7.5, color: MUTE });
       P.text(X1, P.H - 22, 'Sayfa ' + (i + 1) + ' / ' + total, { size: 7.5, color: MUTE, align: 'right' });
     });
-    return P.output('Mesai Takip ' + C.fmtMonth(ym));
+    return P.output('Maaş ve Mesai ' + C.fmtMonth(ym));
   }
 
   return { DISCLAIMER: DISCLAIMER, monthData: monthData, buildCSV: buildCSV, buildPDF: buildPDF, weekCalcText: weekCalcText, encodeText: encodeText };

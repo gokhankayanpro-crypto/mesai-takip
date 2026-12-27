@@ -3,52 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Mesai Takip</title>
-<meta name="description" content="Giriş-çıkış saatlerini kaydet, fazla mesai ve pazar/tatil hakkını hesapla. Hesapsız, internetsiz; bilgiler yalnızca telefonda kalır.">
-<meta name="theme-color" content="#f3f2ec" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0c1210" media="(prefers-color-scheme: dark)">
+<title>Maaş ve Mesai</title>
+<meta name="description" content="Ay sonunda eline ne geçecek, mesai hakkın ne kadar? Giriş ve çıkışını tek dokunuşla kaydet. Bilgilerin yalnızca telefonunda kalır.">
+<meta name="theme-color" content="#edf1f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1130" media="(prefers-color-scheme: dark)">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Mesai Takip">
+<meta name="apple-mobile-web-app-title" content="Maaş Mesai">
 <meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="preload" href="fonts/red-hat-text-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/red-hat-display-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
-<script>try{var t=JSON.parse(localStorage.getItem('mesai-takip/v1')||'{}').settings;if(t&&t.theme)document.documentElement.setAttribute('data-theme',t.theme)}catch(e){}</script>
+<link rel="preload" href="fonts/sofia-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/sofia-sans-condensed-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script>try{var t=JSON.parse(localStorage.getItem('mesai-takip/v1')||'{}').settings;if(t){if(t.theme)document.documentElement.setAttribute('data-theme',t.theme);if(t.yazi==='b')document.documentElement.setAttribute('data-yazi','b')}}catch(e){}</script>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<header class="top">
-  <a class="brand" href="#/ozet"><img src="icons/icon-192.png" alt="" width="34" height="34">Mesai Takip</a>
-  <button class="iconbtn" type="button" data-go="#/nasil" aria-label="Nasıl hesaplanıyor?">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4"/><circle cx="12" cy="17.4" r=".6" fill="currentColor"/></svg><span>Nasıl hesaplanıyor?</span>
-  </button>
-</header>
-<div id="update" class="update" hidden>
-  <div class="alert info"><div><b>Yeni sürüm hazır.</b> Verilerin silinmez.
-    <button class="btn small wide" type="button" id="updateBtn">Şimdi güncelle</button></div></div>
-</div>
+<div id="update" class="guncel" hidden><span><b>Yeni sürüm hazır.</b> Kayıtların silinmez.</span><button type="button" id="updateBtn">Güncelle</button></div>
 <main id="app" tabindex="-1">
-  <noscript><div class="card">Bu uygulama için tarayıcıda JavaScript açık olmalı.</div></noscript>
+  <noscript><p>Bu uygulama için tarayıcıda JavaScript açık olmalı.</p></noscript>
 </main>
-<nav class="nav" aria-label="Ana menü">
-  <a href="#/ozet" data-tab="ozet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11.2 12 4l8.5 7.2V20a1 1 0 0 1-1 1h-5v-6h-5v6h-5a1 1 0 0 1-1-1z"/></svg>Özet</a>
-  <a href="#/dokum" data-tab="dokum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8.5 3v4M15.5 3v4M8 14h3M8 17h6"/></svg>Döküm</a>
-  <a href="#/kayit" data-tab="kayit" class="fab" aria-label="Kayıt"><span class="c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Kayıt</a>
-  <a href="#/rapor" data-tab="rapor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 3h7.5l4.5 4.5V20a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M13.5 3v5h5M9 13h6M9 17h6"/></svg>Rapor</a>
-  <a href="#/ayarlar" data-tab="ayarlar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.3"/><circle cx="9" cy="17" r="2.3"/></svg>Ayarlar</a>
+<nav class="nav" id="nav" aria-label="Ana menü">
+  <a href="#/ozet" data-tab="ozet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17.5h18M6 17.5a6 6 0 0 1 12 0M12 5v3M4.6 9.6l2.1 2.1M19.4 9.6l-2.1 2.1"/></svg>Özet</a>
+  <a href="#/kayit" data-tab="kayit"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8.5 3v4M15.5 3v4M8 14.2h2.5M13.5 14.2H16M8 17h2.5"/></svg>Kayıt</a>
+  <a href="#/bordro" data-tab="bordro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5h12V21l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21z"/><path d="M9 8h6M9 12h6"/></svg>Bordro</a>
+  <a href="#/ayarlar" data-tab="ayarlar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.3"/><circle cx="9" cy="17" r="2.3"/></svg>Ayarlar</a>
 </nav>
-<div id="sheet" class="sheet" hidden>
-  <div class="sheet-bg" data-close></div>
-  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheetT">
-    <div class="grab"></div>
-    <h2 id="sheetT"></h2>
-    <div class="sheet-body" id="sheetB"></div>
-    <button class="btn wide" type="button" data-close>Anladım</button>
-  </div>
-</div>
+<dialog id="sheet" class="sheet" aria-labelledby="sheetT"></dialog>
 <div id="toast" class="toast" role="status" aria-live="polite" hidden><span></span><button type="button"></button></div>
 <script src="js/calc.js"></script>
 <script src="js/reports.js"></script>

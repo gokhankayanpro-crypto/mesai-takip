@@ -197,7 +197,8 @@
     a.href = u; a.download = ad; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 20000);
   }
   function paylasilir(ad, tur) { try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['x'], ad, { type: tur })] })); } catch (e) { return false; } }
-  function dosyaPaylas(ad, tur, veri) { return navigator.share({ files: [new File([veri], ad, { type: tur })], title: ad }).catch(e => { if (!e || e.name !== 'AbortError') indir(ad, tur, veri); }); }
+  // Söz verir: true gönderildi (ya da telefona indi), false vazgeçildi
+  function dosyaPaylas(ad, tur, veri) { return navigator.share({ files: [new File([veri], ad, { type: tur })], title: ad }).then(() => true, e => { if (e && e.name === 'AbortError') return false; indir(ad, tur, veri); return true; }); }
   async function yaziPaylas(t, m) {
     if (navigator.share) { try { await navigator.share({ title: t, text: m }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(m); bildir('Kopyalandı. İstediğin yere yapıştırabilirsin.'); }
@@ -206,7 +207,14 @@
 
   /* ================= Yönlendirme ================= */
   const V = {};
-  let secili = ymOf(today());
+  let secili = ymOf(today()), sonGun = today();
+  // Açık kalan uygulamada gün dönünce: “bu ay”a bakılıyorsa yeni aya geçilir
+  function gunDondu() {
+    const t = today(); if (t === sonGun) return;
+    const eski = ymOf(sonGun), bu = ymOf(t), r = yol(); sonGun = t;
+    if (eski === bu || (secili !== eski && secili <= bu)) return;
+    secili = bu; if (ayMi(r.a) && r.a !== bu && !r.b) adres('#/' + r.ad);
+  }
   function yol() {
     const p = (location.hash || '#/ozet').replace(/^#\/?/, '').split('/');
     const eski = { dokum: 'kayit', rapor: 'bordro' }[p[0]];         // önceki sürümün adresleri
@@ -218,6 +226,7 @@
   const adres = h => history.replaceState(history.state, '', h);
   const ayMi = s => /^\d{4}-(0[1-9]|1[0-2])$/.test(s);
   function ciz() {
+    gunDondu();
     let r = yol();
     if (!D.onboarded && (S().salaries.length || Object.keys(D.days).length)) { D.onboarded = true; save(); }
     if (!D.onboarded && r.ad === 'ozet') r = { ad: 'hosgeldin', a: '', b: '' };
@@ -318,6 +327,7 @@
     const st = bugunDurum(), s = S(), t = today(), dy = C.computeDay(D, st.iso), simdi = dkSimdi();
     const bas = C.DAY_NAMES[C.weekday(t)] + ', ' + gunAy(t);
     let ser, durum = '', cumle = '', dug = '', alt = '';
+    const dunku = D.days[C.addDays(t, -1)], dunBitti = simdi < 360 && dunku && dunku.in && dunku.out && !izinMi(dunku.type);
     const ozel = dy.holiday && dy.type !== 'normal' ? esc(dy.holiday.name) + '. ' : '';
     if (st.k === 'iste') {
       const a = C.parseTime(st.rec.in), now = simdi + (st.dun ? 1440 : 0), el = Math.max(0, now - a), net = Math.max(0, el - C.autoBreak(el, s));
@@ -347,7 +357,7 @@
       ser = serit({ simdi: simdi < 360 ? simdi + 1440 : simdi, isaret: isaretler(basl) });
       cumle = ozel + (dy.type === 'pazar' ? 'Bugün çalışırsan günlük ücretinin ' + n(s.sundayBonus) + ' katı ek hakkın olur.' : dy.type === 'tatil' ? 'Bugün çalışırsan ' + n(s.holidayBonus) + ' günlük ücret ek hakkın olur.' : dy.type === 'yarim' ? 'Saat ' + s.halfHolidayStart + ' sonrası tatil sayılır.' : 'Gelince dokun, girişin yazılsın.');
       dug = '<button type="button" class="btn iri gen altin" id="giris">' + ic('giris') + 'İşe geldim</button>';
-      alt = '<button type="button" class="yazili" id="cikis">Girişi unuttum, çıkıyorum</button><button type="button" class="yazili" data-git="#/kayit/' + t + '">Saati elle yaz</button>';
+      alt = '<button type="button" class="yazili" id="cikis">' + (dunBitti ? 'Dünkü çıkışı şimdiye al' : 'Girişi unuttum, çıkıyorum') + '</button><button type="button" class="yazili" data-git="#/kayit/' + t + '">Saati elle yaz</button>';
     }
     return '<section class="kart bugun" id="bugun">' + ser + '<div class="ic"><div class="bs"><h2>' + (st.dun ? 'Dün başlayan günün' : bas) + '</h2>' + (durum ? '<span class="dr">' + durum + '</span>' : '') + '</div><p class="cml">' + cumle + '</p>' + dug + (alt ? '<div class="alt">' + alt + '</div>' : '') + '</div></section>';
   }
@@ -370,13 +380,19 @@
     const t = today(), now = saatSimdi(), st = bugunDurum(), rt = D.days[t], s = S();
     let iso = st.iso;
     if (st.k === 'bitti' && !await sor('Çıkış değişsin mi?', 'Bugün için çıkış zaten <b>' + esc(rt.out) + '</b>. <b>' + now + '</b> ile değiştirilsin mi?', 'Değiştir')) return;
-    // Giriş yazılmamışsa: gece yarısından sonraki çıkış dünkü güne aittir
+    if (st.k === 'izin' && !await sor('Bugün çalıştın mı?', 'Bugün “' + turAdi(rt.type) + '” yazılı. Çalışma gününe çevrilip çıkış <b>' + now + '</b> yazılsın mı?', 'Yaz')) return;
     if (st.k === 'yok') {
-      if (dkSimdi() < 360 && !D.days[C.addDays(t, -1)]) iso = C.addDays(t, -1);
-      if (!s.defaultIn) { gunYukle(iso); f.out = now; f.dirty = true; git('#/kayit/' + iso); bildir('Giriş saatini de yaz, sonra Kaydet’e bas.'); return; }
+      // Giriş yazılmamışsa: gece yarısından sonraki çıkış dünkü güne aittir. Dün kapanmışsa üstüne yazmadan önce sorulur
+      if (dkSimdi() < 360) {
+        iso = C.addDays(t, -1); const dun = D.days[iso];
+        if (dun && izinMi(dun.type)) { if (!await sor('Dün çalıştın mı?', 'Dün “' + turAdi(dun.type) + '” yazılı. Çalışma gününe çevrilip çıkış <b>' + now + '</b> yazılsın mı?', 'Yaz')) return; }
+        else if (dun && dun.in && dun.out && !await sor('Dünkü çıkış değişsin mi?', 'Dün için çıkış zaten <b>' + esc(dun.out) + '</b>. <b>' + now + '</b> ile değiştirilsin mi?', 'Değiştir')) return;
+      }
     }
+    if (!s.defaultIn && !(D.days[iso] && D.days[iso].in)) { gunYukle(iso); if (izinMi(f.type)) f.type = 'auto'; f.out = now; f.dirty = true; git('#/kayit/' + iso); bildir('Giriş saatini de yaz, sonra Kaydet’e bas.'); return; }
     const eski = D.days[iso] ? Object.assign({}, D.days[iso]) : null;
     const rec = D.days[iso] = Object.assign(bosKayit(), D.days[iso] || {});
+    if (izinMi(rec.type)) rec.type = 'auto';
     if (!rec.in) rec.in = s.defaultIn;
     rec.out = now;
     let d = C.computeDay(D, iso), yazildi = false;
@@ -518,7 +534,7 @@
     $$('[data-donem]').forEach(b => { b.onclick = () => { donem = b.dataset.donem; ciz(); }; });
   };
   // Saat ilerledikçe bugünün kartı yenilenir
-  setInterval(() => { if (document.hidden || acik || yol().ad !== 'ozet') return; const b = $('#bugun'); if (b) { b.outerHTML = bugunKarti(); bugunBagla(); } }, 30000);
+  setInterval(() => { if (document.hidden || acik || yol().ad !== 'ozet') return; if (sonGun !== today()) { ciz(); return; } const b = $('#bugun'); if (b) { b.outerHTML = bugunKarti(); bugunBagla(); } }, 30000);
 
   /* Bir ayın elle yazılan ekleri */
   function adet(id, v, ad, eb) { return '<div class="adet"><button type="button" data-adet="' + id + '" data-d="-1" aria-label="' + ad + ' azalt">−</button><input type="text" id="' + id + '" inputmode="numeric" autocomplete="off" data-eb="' + eb + '" value="' + (v || 0) + '" aria-label="' + ad + '"><button type="button" data-adet="' + id + '" data-d="1" aria-label="' + ad + ' artır">+</button></div>'; }
@@ -735,17 +751,28 @@
   }
   // Kaydetmeden çıkılırsa yazılanlar kaybolmasın
   window.addEventListener('hashchange', () => {
-    const r = yol(); if (!f || (r.ad === 'kayit' && r.a === f.iso)) return;
+    const r = yol(), h = th;
+    if (topluKirli(h) && !h.soruldu && !(r.ad === 'kayit' && r.a === 'hafta' && C.isISO(r.b) && C.mondayOf(r.b) === h.mon)) {
+      h.soruldu = true;
+      setTimeout(() => bildir(aralik(h.mon, C.addDays(h.mon, 6)) + ' haftası kaydedilmedi.', 'Kaydet', () => { const e = topluKaydet(h); if (e) { th = h; git('#/kayit/hafta/' + h.mon); if (e.length) uyar('Düzeltilecek gün var', e.map(esc).join('<br>')); } else ciz(); }), 0);
+    }
+    if (!f || (r.ad === 'kayit' && r.a === f.iso)) return;
     const g = f; f = null;
     if (g.dirty) setTimeout(() => bildir(gunAy(g.iso) + ' kaydedilmedi.', 'Kaydet', () => { const e = gunKaydet(g); if (e) { f = g; git('#/kayit/' + g.iso); if (e[1]) uyar(e[1], e[2]); } else { ciz(); bildir('Kaydedildi.'); } }), 0);
   }, true);
 
   /* ---------- Haftayı toplu gir ---------- */
+  // Satır: kayıttaki hâli (kay) ve elle değişti mi (elle). Dokunulmayan gün hiç yazılmaz.
   let th = null;
+  const kayitHali = iso => JSON.stringify(D.days[iso] || null);
+  function topluSatir(iso) { const r = D.days[iso]; return { iso: iso, in: r ? r.in : '', out: r ? r.out : '', type: r ? r.type : 'auto', kay: kayitHali(iso), elle: false }; }
+  const topluKirli = h => !!h && h.L.some(x => x.elle);
   function toplu(arg) {
     const mon = C.mondayOf(C.isISO(arg) ? arg : today()), s = S();
     if (arg !== mon) adres('#/kayit/hafta/' + mon);
-    if (!th || th.mon !== mon) th = { mon: mon, L: [0, 1, 2, 3, 4, 5, 6].map(i => { const iso = C.addDays(mon, i), r = D.days[iso]; return { iso: iso, in: r ? r.in : '', out: r ? r.out : '', type: r ? r.type : 'auto' }; }) };
+    if (!th || th.mon !== mon) th = { mon: mon, L: [0, 1, 2, 3, 4, 5, 6].map(i => topluSatir(C.addDays(mon, i))) };
+    else th.L = th.L.map(x => x.elle && x.kay === kayitHali(x.iso) ? x : topluSatir(x.iso));   // gün başka ekranda değiştiyse yenisi gelir
+    th.soruldu = false;
     let h = '<header class="ust gunbas"><a class="yuv" href="#/kayit/' + ymOf(C.addDays(mon, 3)) + '/' + mon + '" aria-label="Listeye dön">' + ic('geri') + '</a><h1>' + aralik(mon, C.addDays(mon, 6)) + '<small>haftayı toplu gir</small></h1><a class="yuv" href="#/kayit/hafta/' + C.addDays(mon, -7) + '" aria-label="Önceki hafta">' + ic('sol') + '</a><a class="yuv" href="#/kayit/hafta/' + C.addDays(mon, 7) + '" aria-label="Sonraki hafta">' + ic('sag') + '</a></header>';
     h += '<section class="kart' + (th.tur || th.L.some(x => x.type !== 'auto') ? ' turlu' : '') + '" id="tKart"><p class="not">Çalıştığın günlerin saatini yaz, çalışmadıklarını boş bırak. Mola ve gece parası kendiliğinden hesaplanır.</p><button type="button" class="btn gen ikinci kucuk" id="tDoldur" style="margin:.8rem 0 .4rem">Hafta içi günlere ' + esc(s.defaultIn || '08:30') + ' – ' + esc(s.defaultOut) + ' yaz</button>';
     th.L.forEach((x, i) => {
@@ -756,27 +783,33 @@
     h += '<button type="button" class="yazili" id="tTur">İzin, rapor ya da tatil işaretle</button></section><section class="kart" style="margin-top:.85rem" id="tSonuc" aria-live="polite"></section><div class="kaydet"><div><button type="button" class="btn" id="tKaydet">Haftayı kaydet</button></div></div>';
     app.innerHTML = h + uyariYazisi();
     $$('[data-t]').forEach(e => {
-      const al = () => { th.L[+e.dataset.t][e.dataset.k] = e.value; topluSonuc(); };
+      const al = () => { const x = th.L[+e.dataset.t]; if (x[e.dataset.k] !== e.value) { x[e.dataset.k] = e.value; x.elle = true; } topluSonuc(); };
       if (e.tagName === 'SELECT') e.onchange = al;
       else { e.oninput = al; e.onblur = () => { const v = C.normTime(e.value); if (v) e.value = v; e.classList.toggle('hata', !!e.value.trim() && !v); al(); }; }
     });
     $('#tTur').onclick = () => { th.tur = true; $('#tKart').classList.add('turlu'); $('#tKart select').focus(); };
     $('#tDoldur').onclick = () => {
-      th.L.forEach((x, i) => { const at = x.type === 'auto' ? C.autoType(D, x.iso) : x.type; if (at === 'normal' && i < s.workDays && x.iso <= today()) { if (!x.in.trim()) x.in = s.defaultIn || '08:30'; if (!x.out.trim()) x.out = s.defaultOut; } });
+      th.L.forEach((x, i) => { const at = x.type === 'auto' ? C.autoType(D, x.iso) : x.type; if (at === 'normal' && i < s.workDays && x.iso <= today() && !(x.in.trim() && x.out.trim())) { if (!x.in.trim()) x.in = s.defaultIn || '08:30'; if (!x.out.trim()) x.out = s.defaultOut; x.elle = true; } });
       $$('input[data-t]').forEach(e => { e.value = th.L[+e.dataset.t][e.dataset.k]; }); topluSonuc();
     };
     $('#tKaydet').onclick = () => {
-      const td = Object.assign({}, D, { days: Object.assign({}, D.days) }), e = topluYaz(td);
-      if (e.length) return uyar('Düzeltilecek gün var', e.map(esc).join('<br>'));
-      const once = D.days; D.days = td.days; if (!save()) { D.days = once; return; }
-      const m = th.mon; th = null; titre(); git('#/kayit/' + ymOf(C.addDays(m, 3)) + '/' + m);
-      bildir('Hafta kaydedildi.', 'Geri al', () => { D.days = once; save(); ciz(); });
+      const m = th.mon, e = topluKaydet(th); if (e) { if (e.length) uyar('Düzeltilecek gün var', e.map(esc).join('<br>')); return; }
+      git('#/kayit/' + ymOf(C.addDays(m, 3)) + '/' + m);
     };
     topluSonuc();
   }
-  function topluYaz(td) {
+  // Boş dönerse kaydedildi; dizi dönerse düzeltilecek satırlar
+  function topluKaydet(h) {
+    const td = Object.assign({}, D, { days: Object.assign({}, D.days) }), e = topluYaz(td, h); if (e.length) return e;
+    const once = D.days; D.days = td.days; if (!save()) { D.days = once; return []; }
+    if (th === h) th = null;
+    titre(); bildir('Hafta kaydedildi.', 'Geri al', () => { D.days = once; save(); ciz(); });
+    return null;
+  }
+  function topluYaz(td, h) {
     const e = [];
-    th.L.forEach(x => {
+    h.L.forEach(x => {
+      if (!x.elle) return;
       const a = C.normTime(x.in), b = C.normTime(x.out), eski = td.days[x.iso], izin = izinMi(x.type), ad = gunKisa(x.iso);
       if ((x.in.trim() && !a) || (x.out.trim() && !b)) { e.push(ad + ': saat anlaşılmadı.'); return; }
       if (!izin && b && !a) { e.push(ad + ': giriş saati eksik.'); return; }
@@ -792,7 +825,7 @@
     return e;
   }
   function topluSonuc() {
-    const td = Object.assign({}, D, { days: Object.assign({}, D.days) }), e = topluYaz(td), w = C.computeWeek(td, th.mon), T = w.totals, k = $('#tSonuc');
+    const td = Object.assign({}, D, { days: Object.assign({}, D.days) }), e = topluYaz(td, th), w = C.computeWeek(td, th.mon), T = w.totals, k = $('#tSonuc');
     if (e.length) { k.innerHTML = '<p class="not"><b>Düzeltilecek:</b> ' + e.map(esc).join(' ') + '</p>'; return; }
     k.innerHTML = '<div class="canli"><p class="es" style="margin-top:0"><b>' + sa(T.net) + '</b> çalışma, <b>' + sa(w.final + w.deduction) + '</b> mesai</p><div class="sat"><span>Bu haftanın mesai hakkı</span><b>' + tl(T.full.legal) + '</b></div><div class="sat"><span>Aldığın</span><b>' + tl(T.paid) + '</b></div></div>';
   }
@@ -1065,16 +1098,17 @@
       '<section class="kart" style="margin-top:.85rem"><h2>Yedekten geri yükle</h2><p class="not" style="margin:.4rem 0 .9rem">Bu telefondaki kayıtların yerini yedektekiler alır. Eski Maaş Hesaplama yedeği de okunur.</p><button type="button" class="btn gen ikinci" id="yYukle">' + ic('yukle') + 'Dosya seç</button><input type="file" id="yDosya" hidden><button type="button" class="yazili" id="yMetin">Yedek yazısını yapıştır</button></section>' +
       '<div class="kutu sakin">Gaz Takip ve Ödeme Takibi’ni de kullanıyorsan <a href="../maas-hesaplama/">Ay Sonu</a> ekranından hepsini tek dosyada yedekleyebilirsin.</div>' +
       '<section class="kart" style="margin-top:.85rem"><h2>Her şeyi sil</h2><p class="not" style="margin:.4rem 0 .9rem">Bütün günler ve ayarlar bu telefondan silinir. Önce yedek al.</p><button type="button" class="btn gen kirmizi" id="ySil">' + ic('cop') + 'Hepsini sil</button></section>');
-    const metin = () => { D.lastBackup = today(); save(); return JSON.stringify(D, null, 1); };
-    const indirY = () => { indir(ad + '.json', 'application/json', metin()); SAYFA.yedek(); bildir('Yedek indirildi. Dosyayı Drive’a ya da e-postana da koy.'); };
-    $('#yAl').onclick = () => { if (pp) dosyaPaylas(ad + '.txt', 'text/plain', metin()).then(() => SAYFA.yedek()); else indirY(); };
+    // Tarih, yedek gerçekten çıkınca yazılır; vazgeçilen paylaşma yedek sayılmaz
+    const metin = () => JSON.stringify(Object.assign({}, D, { lastBackup: today() }), null, 1), alindi = () => { D.lastBackup = today(); save(); SAYFA.yedek(); };
+    const indirY = () => { indir(ad + '.json', 'application/json', metin()); alindi(); bildir('Yedek indirildi. Dosyayı Drive’a ya da e-postana da koy.'); };
+    $('#yAl').onclick = () => { if (pp) dosyaPaylas(ad + '.txt', 'text/plain', metin()).then(v => { if (v) alindi(); }); else indirY(); };
     if (pp) $('#yIndir').onclick = indirY;
     $('#yYukle').onclick = () => $('#yDosya').click();
     $('#yDosya').onchange = e => { const d = e.target.files && e.target.files[0]; e.target.value = ''; if (!d) return; const r = new FileReader(); r.onload = () => yukle(String(r.result)); r.onerror = () => uyar('Dosya okunamadı', 'Dosyayı yeniden seç.'); r.readAsText(d); };
     $('#yMetin').onclick = () => { pencere({ t: 'Yedek yazısını yapıştır', h: '<textarea id="yYazi" rows="7" aria-label="Yedek yazısı"></textarea>', d: '<button type="button" class="btn" id="yOku">Yükle</button>' }); $('#yOku').onclick = () => { const v = $('#yYazi').value; kapat(() => yukle(v)); }; };
     $('#ySil').onclick = async () => {
       if (!await sor('Hepsi silinsin mi?', Object.keys(D.days).length + ' günlük kayıt ve bütün ayarlar silinecek. Yedeğin yoksa geri gelmez.', 'Sil', { tehlike: true })) return;
-      const al = D.maasAlindi; D = C.emptyData(); D.maasAlindi = al || !!localStorage.getItem(ESKI); f = null; mf = null; ob = null; save(); gorunum(); git('#/ozet'); bildir('Hepsi silindi.');
+      const al = D.maasAlindi; D = C.emptyData(); D.maasAlindi = al || !!localStorage.getItem(ESKI); f = null; th = null; mf = null; ob = null; save(); gorunum(); git('#/ozet'); bildir('Hepsi silindi.');
     };
   };
   async function yukle(yazi) {
@@ -1096,7 +1130,7 @@
       if (!await sor('Yedek yüklensin mi?', 'Yedekte ' + k + ' günlük kayıt var. Bu telefondaki ' + Object.keys(D.days).length + ' günlük kaydın yerini alacak.', 'Yükle')) return;
       ad = 'Yedek yüklendi: ' + k + ' gün.';
     }
-    const once = D; D = nd; D.onboarded = true; f = null; mf = null; if (!save()) { D = once; return; }
+    const once = D; D = nd; D.onboarded = true; f = null; th = null; mf = null; if (!save()) { D = once; return; }
     gorunum(); git('#/ozet'); bildir(ad, 'Geri al', () => { D = once; save(); gorunum(); ciz(); });
   }
 
@@ -1130,7 +1164,11 @@
   if (cercevede) { eskiyiAl(); ozetYaz(); return; }
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); kurulum = e; const r = yol(); if (!acik && (r.ad === 'ozet' || (r.ad === 'ayarlar' && !r.a))) ciz(); });
   window.addEventListener('storage', e => { if (e.key === KEY && !(f && f.dirty)) { D = load(); f = null; gorunum(); if (!acik) ciz(); } });   // başka sekme ya da ortak yedek
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !acik && yol().ad === 'ozet' && D.onboarded) { if (secili > ymOf(today())) secili = ymOf(today()); ciz(); } });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden || acik || !D.onboarded) return;
+    const r = yol(), liste = r.ad === 'bordro' || (r.ad === 'kayit' && (!r.a || ayMi(r.a)));
+    if (r.ad === 'ozet') { if (secili > ymOf(today())) secili = ymOf(today()); ciz(); } else if (liste && sonGun !== today()) ciz();
+  });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     const vardi = !!navigator.serviceWorker.controller; let yenileniyor = false;
     navigator.serviceWorker.register('sw.js').then(reg => {

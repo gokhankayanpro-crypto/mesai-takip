@@ -28,6 +28,7 @@ const veri = o => ({ 'mesai-takip/v1': JSON.stringify(Object.assign({ app: 'mesa
     const p = await c.newPage();
     p.on('pageerror', e => hatalar.push((o.ad || '') + ' ' + e)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) hatalar.push((o.ad || '') + ' ' + m.text()); });
     if (o.saat) await p.clock.install({ time: new Date(o.saat) });
+    if (o.kur) await p.addInitScript(o.kur);
     if (o.veri) await p.addInitScript(v => { if (!sessionStorage.getItem('kur')) { sessionStorage.setItem('kur', '1'); Object.keys(v).forEach(k => localStorage.setItem(k, v[k])); } }, o.veri);
     await p.goto(kok + YOL + (o.yol || '')); await p.evaluate(() => document.fonts.ready);
     return p;
@@ -89,6 +90,46 @@ const veri = o => ({ 'mesai-takip/v1': JSON.stringify(Object.assign({ app: 'mesa
     await p.context().close();
   });
 
+  bolum('Haftalık giriş tek tek yazılan günü ezmez', async () => {
+    const p = await ac({ ad: 'hafta2', saat: '2026-12-16T12:00:00+03:00', veri: veri(), yol: '#/kayit/hafta/2026-12-14' }), H = '#/kayit/hafta/2026-12-14', al = (i, k) => p.inputValue('[data-t="' + i + '"][data-k="' + k + '"]');
+    await git(p, '#/kayit/2026-12-14'); await p.fill('#gCik', '19:00'); await p.click('#gKaydet'); await bekle(p); await git(p, H); await bekle(p);
+    ok('sonradan yazılan gün haftada görünür', await al(0, 'in') === '08:30' && await al(0, 'out') === '19:00', [await al(0, 'in'), await al(0, 'out')]);
+    await p.fill('[data-t="1"][data-k="in"]', '08:30'); await p.fill('[data-t="1"][data-k="out"]', '17:30');
+    await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('mesai-takip/v1')); d.days['2026-12-16'] = { in: '09:00', out: '18:00', brk: null, type: 'auto', paid: 0, note: '' }; localStorage.setItem('mesai-takip/v1', JSON.stringify(d)); window.dispatchEvent(new StorageEvent('storage', { key: 'mesai-takip/v1' })); }); await bekle(p);
+    ok('başka sekmede yazılan gün gelir, elle yazılan satır durur', await al(2, 'in') === '09:00' && await al(1, 'out') === '17:30', [await al(2, 'in'), await al(1, 'out')]);
+    await p.click('#tKaydet'); await bekle(p); const d = (await D(p)).days; ok('üç gün de duruyor', d['2026-12-14'].out === '19:00' && d['2026-12-15'].out === '17:30' && d['2026-12-16'].in === '09:00' && Object.keys(d).length === 3, d);
+    await git(p, H); await p.fill('[data-t="3"][data-k="in"]', '08:30'); await git(p, '#/ozet'); await p.waitForSelector('#toast:not([hidden])');
+    ok('kaydetmeden çıkınca hafta hatırlatılır', /14–20 Aralık haftası kaydedilmedi/.test(await yazi(p, '#toast')), await yazi(p, '#toast')); await git(p, H); await bekle(p); ok('geri dönünce yazılan durur', await al(3, 'in') === '08:30');
+    await git(p, '#/ozet'); await p.waitForSelector('#toast:not([hidden])'); await p.click('#toast button'); await bekle(p); ok('tek dokunuşla kaydedilir', (await D(p)).days['2026-12-17'].in === '08:30' && Object.keys((await D(p)).days).length === 4);
+    await git(p, H); await p.fill('[data-t="0"][data-k="in"]', ''); await p.fill('[data-t="0"][data-k="out"]', ''); await p.click('#tKaydet'); await bekle(p); ok('elle boşaltılan gün silinir, öbürleri durur', !(await D(p)).days['2026-12-14'] && Object.keys((await D(p)).days).length === 3, (await D(p)).days);
+    await p.context().close();
+  });
+
+  bolum('Ay dönümü', async () => {
+    const don = async (p, saat) => { await p.clock.setSystemTime(new Date(saat)); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await bekle(p); };
+    await Promise.all(['', '#/ozet/2026-12'].map(async yol => {
+      const p = await ac({ ad: 'ay ' + yol, saat: '2026-12-31T22:00:00+03:00', veri: veri(), yol: yol }); await don(p, '2027-01-01T08:00:00+03:00');
+      ok('1 Ocak’ta açık kalan uygulama Ocak’a geçer' + (yol ? ' (adreste ay varken)' : ''), /Ocak 2027/.test(await yazi(p, 'header.ust h1')) && await p.locator('#giris').count() === 1, await yazi(p, 'header.ust h1'));
+      await p.click('[aria-label="Önceki ay"]'); await bekle(p); await don(p, '2027-01-01T09:00:00+03:00'); ok('sonra Aralık’a bakılabilir' + (yol ? ' (adreste ay varken)' : ''), /Aralık 2026/.test(await yazi(p, 'header.ust h1')), await yazi(p, 'header.ust h1'));
+      await p.context().close();
+    }));
+    const p = await ac({ ad: 'ay eski', saat: '2026-12-31T23:59:00+03:00', veri: veri({ days: { '2026-12-31': gun('08:30', '') } }) }); await p.clock.runFor(95000); await bekle(p);
+    ok('ekran açıkken gece yarısı: Ocak gelir, dün başlayan gün sürer', /Ocak 2027/.test(await yazi(p, 'header.ust h1')) && /Dün başlayan/.test(await yazi(p, '#bugun h2')), await yazi(p, 'header.ust h1'));
+    await git(p, '#/ozet/2026-11'); await bekle(p); await don(p, '2027-02-01T08:00:00+03:00'); ok('eski bir aya bakarken ay dönerse yer değişmez', /Kasım 2026/.test(await yazi(p, 'header.ust h1')), await yazi(p, 'header.ust h1'));
+    await p.context().close();
+  });
+
+  bolum('Gece yarısından sonra ikinci çıkış', async () => {
+    const p = await ac({ ad: 'ikinci çıkış', saat: '2026-12-17T01:15:00+03:00', veri: veri({ days: { '2026-12-16': gun('08:30', '23:50') } }) });
+    ok('düğme dünkü çıkışı söyler', /Dünkü çıkışı şimdiye al/.test(await yazi(p, '#bugun')), await yazi(p, '#bugun')); await p.click('#cikis'); await p.waitForSelector('#sheet[open]'); ok('önce sorar', /23:50/.test(await yazi(p, '#sheet')) && /01:15/.test(await yazi(p, '#sheet')));
+    await p.click('#sheet [data-c="0"]'); await p.waitForFunction(() => !document.querySelector('#sheet[open]')); ok('vazgeçince hiçbir şey değişmez', JSON.stringify((await D(p)).days) === JSON.stringify({ '2026-12-16': gun('08:30', '23:50') }), (await D(p)).days);
+    await p.click('#cikis'); await p.click('#sheet [data-c="1"]'); await p.waitForFunction(() => JSON.parse(localStorage.getItem('mesai-takip/v1')).days['2026-12-16'].out === '01:15'); const d = (await D(p)).days; ok('çıkış dünkü güne yazılır, bugüne kayıt açılmaz', d['2026-12-16'].paid === 3000 && !d['2026-12-17'], d);
+    await p.context().close();
+    const z = await ac({ ad: 'izinli çıkış', saat: '2026-12-17T18:00:00+03:00', veri: veri({ days: { '2026-12-17': gun('', '', { type: 'izin' }) } }), yol: '?hizli=cikis' });
+    await z.waitForSelector('#sheet[open]'); await z.click('#sheet [data-c="1"]'); await z.waitForFunction(() => JSON.parse(localStorage.getItem('mesai-takip/v1')).days['2026-12-17'].out); const r = (await D(z)).days['2026-12-17']; ok('izinli günde çıkış sorulur, gün çalışmaya döner', r.type === 'auto' && r.in === '08:30' && r.out === '18:00', r);
+    await z.context().close();
+  });
+
   bolum('Bordro, ekler ve maaş', async () => {
     const p = await ac({ ad: 'bordro', saat: '2026-12-26T12:00:00+03:00', veri: veri(), yol: '#/bordro' });
     ok('brüt 33.030, bankaya 28.075,50', /33\.030/.test(await yazi(p, '.pus')) && /28\.075,50 TL/.test(await yazi(p, '.pus .top')));
@@ -126,6 +167,15 @@ const veri = o => ({ 'mesai-takip/v1': JSON.stringify(Object.assign({ app: 'mesa
     await p.click('#sheet .pd [data-kapat]'); await p.waitForFunction(() => !document.querySelector('#sheet[open]'));
     const ortak = JSON.stringify({ app: 'ay-sonu', v: 1, veri: { 'mesai-takip/v1': JSON.stringify(Object.assign(JSON.parse(y), { days: { '2026-12-01': gun('08:30', '17:30') } })) } });
     await p.setInputFiles('#yDosya', { name: 'o.json', mimeType: 'application/json', buffer: Buffer.from(ortak) }); await p.click('#sheet [data-c="1"]'); await p.waitForFunction(() => JSON.parse(localStorage.getItem('mesai-takip/v1')).days['2026-12-01']); ok('Ay Sonu’nun ortak yedeği de okunur', true);
+    await p.context().close();
+  });
+
+  bolum('Yedeği gönder', async () => {
+    const kur = () => { navigator.canShare = () => true; navigator.share = d => window.vazgec ? Promise.reject(new DOMException('iptal', 'AbortError')) : d.files[0].text().then(t => { window.giden = t; }); };
+    const p = await ac({ ad: 'gönder', saat: '2026-12-26T12:00:00+03:00', kur: kur, veri: veri({ days: { '2026-12-21': gun('08:30', '22:00') }, lastBackup: '' }), yol: '#/ayarlar/yedek' });
+    await p.evaluate(() => { window.vazgec = true; }); await p.click('#yAl'); await bekle(p); ok('vazgeçilen gönderme yedek sayılmaz', (await D(p)).lastBackup === '' && /Hiç yedek almadın/.test(await yazi(p, 'main')), (await D(p)).lastBackup);
+    await p.evaluate(() => { window.vazgec = false; }); await p.click('#yAl'); await p.waitForFunction(() => JSON.parse(localStorage.getItem('mesai-takip/v1')).lastBackup); await bekle(p);
+    ok('gönderilince tarih yazılır', (await D(p)).lastBackup === '2026-12-26' && /bugün/.test(await yazi(p, 'main')) && JSON.parse(await p.evaluate(() => window.giden)).lastBackup === '2026-12-26');
     await p.context().close();
   });
 

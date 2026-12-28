@@ -43,9 +43,9 @@
   function weekCalcText(w) {
     var S = w.S;
     var parts = [];
-    parts.push('45 hesabına giren ' + C.fmtHours(w.pool) + ' sa');
-    parts.push('45 üstü ' + C.fmtHours(w.A));
-    parts.push('11 üstü ' + C.fmtHours(w.B));
+    parts.push(C.fmtNum(S.weeklyLimit) + ' hesabına giren ' + C.fmtHours(w.pool) + ' sa');
+    parts.push(C.fmtNum(S.weeklyLimit) + ' üstü ' + C.fmtHours(w.A));
+    parts.push(C.fmtNum(S.dailyLimit) + ' üstü ' + C.fmtHours(w.B));
     parts.push('büyük olan ' + C.fmtHours(w.base));
     if (w.direct) parts.push('pazar/tatil fazlası +' + C.fmtHours(w.direct));
     if (w.roundDelta) parts.push('yuvarlama +' + C.fmtHours(w.roundDelta));
@@ -97,7 +97,8 @@
       n2(T.full.legal), n2(T.bank.legal), n2(T.paid), n2(T.full.diff), n2(T.bank.diff), '']);
     rows.push([]);
     rows.push(['Haftalık hesap (hafta Pazartesi-Pazar; ay dışına taşan haftalarda bu satır haftanın tamamıdır)']);
-    rows.push(['Hafta', 'Net (saat)', '45 hesabına giren (saat)', '45 üstü (saat)', '11 üstü toplamı (saat)', 'Büyük olan (saat)',
+    var hs = C.fmtNum(data.settings.weeklyLimit), gs = C.fmtNum(data.settings.dailyLimit);
+    rows.push(['Hafta', 'Net (saat)', hs + ' hesabına giren (saat)', hs + ' üstü (saat)', gs + ' üstü toplamı (saat)', 'Büyük olan (saat)',
       'Pazar/tatil fazlası (saat)', 'Yuvarlanmış mesai (saat)', 'Sözleşme düşümü (saat)', 'Ödenecek mesai (saat)',
       'Yasal hak - elden dahil (TL)', 'Yasal hak - sadece banka (TL)', 'Aldığım (TL)']);
     M.weeks.forEach(function (x) {
@@ -313,7 +314,7 @@
     need(60);
     P.text(X0, y + 11, 'Günlük ve haftalık döküm', { size: 12, bold: true, color: GREEN });
     y += 18;
-    P.wrap('Net = süre - mola (saat). Kırmızı "!" net: günde ' + C.fmtNum(S.dailyLimit) + ' saati aştı. Hak = o güne düşen mesai tutarı + pazar/tatil eki. Haftalık mesai, 45 saatin dolduğu günlere (ya da 11 saati aşan günlere) dağıtılır; fark hafta satırındadır.', X1 - X0, 7.5).forEach(function (l) { P.text(X0, y + 8, l, { size: 7.5, color: MUTE }); y += 10; });
+    P.wrap('Net = süre - mola (saat). Kırmızı "!" net: günde ' + C.fmtNum(S.dailyLimit) + ' saati aştı. Hak = o güne düşen mesai tutarı + pazar/tatil eki. Haftalık mesai, ' + C.fmtNum(S.weeklyLimit) + ' saatin dolduğu günlere (ya da ' + C.fmtNum(S.dailyLimit) + ' saati aşan günlere) dağıtılır; fark hafta satırındadır.', X1 - X0, 7.5).forEach(function (l) { P.text(X0, y + 8, l, { size: 7.5, color: MUTE }); y += 10; });
     y += 4;
     header();
     var notes = [];

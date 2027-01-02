@@ -280,11 +280,12 @@
 
   /* ---------- Bordro: brütten nete, netten brüte ----------
      Yıllık rakamlar: net asgari ücret, SGK tavanı (asgari brütün katı), gelir vergisi dilimleri (ücret).
-     tahmini: dilimler henüz Resmî Gazete'de yayımlanmadı. Yeni yılda bu tabloya bir satır eklenir. */
+     2027 dilimleri: Gelir Vergisi Genel Tebliği (Seri No: 337), Resmî Gazete 31.12.2026, 5. mükerrer.
+     Yeni yılda bu tabloya bir satır eklenir; dilimler Resmî Gazete'de yayımlanana kadar satıra tahmini: true yazılır. */
   var YILLAR = {
     2025: { mw: 22104.67, tav: 7.5, b: [158000, 330000, 1200000, 4300000] },
     2026: { mw: 28075.5, tav: 9, b: [190000, 400000, 1500000, 5300000] },
-    2027: { mw: 36521.1, tav: 9, b: [240000, 500000, 1900000, 6700000], tahmini: true }
+    2027: { mw: 36521.1, tav: 9, b: [240000, 500000, 1900000, 6700000] }
   };
   var SGK = 14, ISSIZLIK = 1, DAMGA = 7.59, ORAN = [0.15, 0.2, 0.27, 0.35, 0.4];
   var YIL_ILK = 2025, YIL_SON = 2027;

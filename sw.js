@@ -3,7 +3,7 @@
    Yeni sürüm yayınlanınca uygulama "Yeni sürüm hazır" der; kayıtlar silinmez.
    Dosya değişince aşağıdaki V değerini bir artır.
    Aynı adreste başka uygulamalar da var: yalnız kendi önbelleğine dokun. */
-var V = 'mesai-takip-v5';
+var V = 'mesai-takip-v6';
 var FILES = [
   './', 'index.html', 'css/app.css', 'js/calc.js', 'js/reports.js', 'js/app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
